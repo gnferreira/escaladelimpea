@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Escala de Limpeza</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+<style>
+body { font-family: Arial; margin: 0; padding: 10px; background:#f5f5f5; }
+.container { max-width: 700px; margin:auto; }
+.card { background:#fff; padding:15px; border-radius:10px; margin-bottom:10px; box-shadow:0 2px 5px rgba(0,0,0,0.1);} 
+input, select, button { width:100%; padding:10px; margin-top:5px; border-radius:8px; border:1px solid #ccc; }
+button { background:#007bff; color:#fff; border:none; font-weight:bold; }
+table { width:100%; border-collapse: collapse; margin-top:10px; }
+th, td { border:1px solid #ccc; padding:8px; text-align:center; }
+th { background:#007bff; color:#fff; }
+.mes-titulo { margin-top:20px; font-size:18px; font-weight:bold; text-align:center; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1 style="text-align:center; margin-bottom:10px; font-size:26px; color:red; font-weight:bold;">
+Igreja Cristã Maranata - Bosque dos Eucaliptos
+</h1>
+<h2>📅 Escala de Limpeza</h2>
+
+<div class="card">
+<label>Quantidade de Grupos:</label>
+<input type="number" id="qtdGrupos" min="1" />
+<button onclick="criarCampos()">Criar Grupos</button>
+</div>
+
+<div id="grupos"></div>
+
+<div class="card" id="grupoInicialContainer" style="display:none;">
+<label>Grupo responsável pela semana atual:</label>
+<select id="grupoInicial"></select>
+<button onclick="atualizarSelectGrupo()">🔄 Atualizar Lista de Grupos</button>
+</div>
+
+<div class="card">
+<label>Data inicial:</label>
+<input type="date" id="dataInicio" />
+
+<label>Período:</label>
+<select id="periodo">
+<option value="1">1 mês</option>
+<option value="3">3 meses</option>
+<option value="6">6 meses</option>
+</select>
+
+<button onclick="gerarEscala()">Gerar Escala</button>
+</div>
+
+<div class="card" id="resultado"></div>
+</div>
+
+<script>
+let escalaPorMes = {};
+let gruposGlobais = [];
+
+function criarCampos(){
+  const qtd = parseInt(document.getElementById('qtdGrupos').value);
+  const container = document.getElementById('grupos');
+
+  container.innerHTML = '';
+
+  if(!qtd || qtd < 1) return alert('Informe quantidade válida');
+
+  for(let i=1;i<=qtd;i++){
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `
+      <label>Grupo ${i} - Capitão:</label>
+      <input type="text" id="grupo${i}" placeholder="Nome do Capitão" oninput="atualizarSelectGrupo()">
+    `;
+    container.appendChild(div);
+  }
+
+  document.getElementById('grupoInicialContainer').style.display = 'block';
+  atualizarSelectGrupo();
+}
+
+function atualizarSelectGrupo(){
+  const qtd = parseInt(document.getElementById('qtdGrupos').value);
+  const select = document.getElementById('grupoInicial');
+
+  select.innerHTML = '';
+  gruposGlobais = [];
+
+  for(let i=1;i<=qtd;i++){
+    const input = document.getElementById(`grupo${i}`);
+    if(!input) continue;
+
+    const nome = input.value || `Grupo ${i}`;
+    const grupoFormatado = `GRUPO ${i} - ${nome.toUpperCase()}`;
+
+    gruposGlobais.push(grupoFormatado);
+
+    const option = document.createElement('option');
+    option.value = i-1;
+    option.textContent = grupoFormatado;
+    select.appendChild(option);
+  }
+}
+
+function gerarEscala(){
+  const dataInicio = document.getElementById('dataInicio').value;
+  const periodo = parseInt(document.getElementById('periodo').value);
+
+  if(!dataInicio) return alert('Selecione a data inicial');
+
+  if(gruposGlobais.length === 0) return alert('Preencha os grupos primeiro');
+
+  const indexInicial = parseInt(document.getElementById('grupoInicial').value || 0);
+
+  let data = new Date(dataInicio);
+  let fim = new Date(dataInicio);
+  fim.setMonth(fim.getMonth() + periodo);
+
+  let indexGrupo = indexInicial;
+  escalaPorMes = {};
+
+  while(data <= fim){
+    if(data.getDay() === 5){
+      const mesAno = data.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+      if(!escalaPorMes[mesAno]) escalaPorMes[mesAno] = [];
+
+      escalaPorMes[mesAno].push([
+        data.toLocaleDateString(),
+        gruposGlobais[indexGrupo]
+      ]);
+
+      indexGrupo = (indexGrupo + 1) % gruposGlobais.length;
+    }
+    data.setDate(data.getDate() + 1);
+  }
+
+  let html = '<h3>Escala</h3>';
+
+  for(let mes in escalaPorMes){
+    html += `<div class="mes-titulo">${mes.toUpperCase()}</div>`;
+    html += `<table>
+      <tr><th>Data</th><th>Responsável</th></tr>
+      ${escalaPorMes[mes].map(l => `<tr><td>${l[0]}</td><td>${l[1]}</td></tr>`).join('')}
+    </table>`;
+  }
+
+  html += '<button onclick="gerarPDF()">📄 Gerar PDF</button>';
+
+  document.getElementById('resultado').innerHTML = html;
+}
+
+function gerarPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  let y = 15;
+  doc.setFontSize(16);
+  doc.setTextColor(255,0,0);
+  doc.text('IGREJA CRISTÃ MARANATA - BOSQUE DOS EUCALIPTOS', 105, y, { align: 'center' });
+  y += 10;
+  doc.setTextColor(0,0,0);
+  doc.setFontSize(16);
+  doc.text('Escala de Limpeza', 105, y, { align: 'center' });
+  y += 10;
+
+  for(let mes in escalaPorMes){
+    doc.setFontSize(12);
+    doc.text(mes.toUpperCase(), 14, y);
+    y += 5;
+
+    doc.autoTable({
+      startY: y,
+      head: [['Data', 'Responsável']],
+      body: escalaPorMes[mes],
+      styles: { halign: 'center' },
+      headStyles: { fillColor: [0, 123, 255] }
+    });
+
+    y = doc.lastAutoTable.finalY + 10;
+
+    if(y > 260){
+      doc.addPage();
+      y = 15;
+    }
+  }
+
+  doc.save('escala_limpeza.pdf');
+}
+</script>
+</body>
+</html>
